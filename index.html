@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Wedding Trivia</title>
+<style>
+  :root{
+    --blue:#a9c1d4;
+    --blue-deep:#5c7d96;
+    --sage:#93ab82;
+    --cream:#f8f6f0;
+    --ink:#3f4440;
+    --green:#4caf7d;
+    --red:#e0665c;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    padding:0;
+    height:100%;
+    font-family:'Georgia', 'Iowan Old Style', serif;
+    background:linear-gradient(160deg,#f8f6f0 0%,#eef2ee 45%,#e6edf1 100%);
+    color:var(--ink);
+    -webkit-tap-highlight-color:transparent;
+  }
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:16px;
+  }
+  .card{
+    width:100%;
+    max-width:480px;
+    background:#fff;
+    border-radius:24px;
+    box-shadow:0 20px 50px rgba(92,125,150,0.18);
+    padding:28px 24px 24px;
+    position:relative;
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute;
+    top:-40px; right:-40px;
+    width:140px; height:140px;
+    background:radial-gradient(circle, var(--blue) 0%, transparent 70%);
+    opacity:0.35;
+    border-radius:50%;
+  }
+
+  /* ---------- Screens ---------- */
+  .screen{display:none;}
+  .screen.active{display:block; animation:fadeIn .35s ease;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+
+  h1{
+    font-size:1.6rem;
+    text-align:center;
+    margin:0 0 6px;
+    color:var(--blue-deep);
+    letter-spacing:0.5px;
+  }
+  .subtitle{
+    text-align:center;
+    font-size:0.95rem;
+    color:#7a8a84;
+    margin:0 0 22px;
+    line-height:1.4;
+  }
+  .hearts{
+    text-align:center;
+    font-size:1.8rem;
+    margin-bottom:8px;
+  }
+
+  /* ---------- Buttons ---------- */
+  button{
+    font-family:inherit;
+    cursor:pointer;
+    border:none;
+    outline:none;
+  }
+  .btn-primary{
+    display:block;
+    width:100%;
+    padding:16px;
+    font-size:1.05rem;
+    font-weight:bold;
+    color:#fff;
+    background:linear-gradient(135deg, var(--blue-deep), var(--sage));
+    border-radius:14px;
+    box-shadow:0 8px 18px rgba(92,125,150,0.35);
+    transition:transform .12s ease;
+  }
+  .btn-primary:active{transform:scale(0.97);}
+  .btn-secondary{
+    display:block;
+    width:100%;
+    padding:14px;
+    margin-top:10px;
+    font-size:0.95rem;
+    color:var(--blue-deep);
+    background:#eaf0ef;
+    border-radius:14px;
+    font-weight:600;
+  }
+
+  /* ---------- Quiz screen ---------- */
+  .progress-wrap{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .progress-bar{
+    flex:1;
+    height:8px;
+    background:#e3e9e6;
+    border-radius:999px;
+    overflow:hidden;
+  }
+  .progress-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--blue), var(--blue-deep));
+    border-radius:999px;
+    transition:width .35s ease;
+    width:0%;
+  }
+  .progress-label{
+    font-size:0.8rem;
+    color:#8a9a92;
+    white-space:nowrap;
+    min-width:48px;
+    text-align:right;
+  }
+  .score-pill{
+    display:inline-block;
+    background:#eaf0ef;
+    color:var(--blue-deep);
+    font-size:0.78rem;
+    font-weight:bold;
+    padding:4px 10px;
+    border-radius:999px;
+    margin-bottom:14px;
+  }
+  .question-text{
+    font-size:1.25rem;
+    line-height:1.4;
+    margin:6px 0 20px;
+    min-height:60px;
+  }
+  .options{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .option{
+    text-align:left;
+    padding:14px 16px;
+    border-radius:14px;
+    background:#f5f6f2;
+    border:2px solid transparent;
+    font-size:1rem;
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    transition:background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .option:active{transform:scale(0.98);}
+  .option .letter{
+    flex:0 0 auto;
+    width:26px; height:26px;
+    border-radius:50%;
+    background:#dde6e2;
+    color:var(--blue-deep);
+    font-size:0.8rem;
+    font-weight:bold;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .option.correct{
+    background:#e7f7ef;
+    border-color:var(--green);
+    color:#256b47;
+  }
+  .option.correct .letter{background:var(--green); color:#fff;}
+  .option.incorrect{
+    background:#fdecea;
+    border-color:var(--red);
+    color:#a03a32;
+  }
+  .option.incorrect .letter{background:var(--red); color:#fff;}
+  .option.disabled{pointer-events:none; opacity:0.75;}
+  .option.disabled:not(.correct):not(.incorrect){opacity:0.45;}
+
+  .feedback{
+    margin-top:16px;
+    min-height:22px;
+    font-size:0.9rem;
+    font-weight:bold;
+    text-align:center;
+  }
+  .feedback.good{color:var(--green);}
+  .feedback.bad{color:var(--red);}
+
+  /* ---------- Results screen ---------- */
+  .result-emoji{font-size:3.2rem; text-align:center; margin-bottom:6px;}
+  .result-score{
+    text-align:center;
+    font-size:2.2rem;
+    font-weight:bold;
+    color:var(--blue-deep);
+    margin:4px 0 2px;
+  }
+  .result-message{
+    text-align:center;
+    font-size:1rem;
+    color:#708078;
+    margin-bottom:22px;
+  }
+  .result-bar-wrap{
+    background:#e3e9e6;
+    border-radius:999px;
+    height:14px;
+    overflow:hidden;
+    margin-bottom:24px;
+  }
+  .result-bar-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--sage), var(--blue-deep));
+    border-radius:999px;
+    width:0%;
+    transition:width 1s ease .2s;
+  }
+
+  footer.note{
+    text-align:center;
+    font-size:0.72rem;
+    color:#b0bdb8;
+    margin-top:18px;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- ============ START SCREEN ============ -->
+  <section id="screen-start" class="screen active">
+    <div class="hearts">💍✨💐</div>
+    <h1>Diana &amp; Eric</h1>
+    <p class="subtitle">How well do you know the happy couple?<br>Test your knowledge with our wedding trivia!</p>
+
+    <button class="btn-primary" id="start-btn">Start the Game</button>
+  </section>
+
+  <!-- ============ QUIZ SCREEN ============ -->
+  <section id="screen-quiz" class="screen">
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-label" id="progress-label">1 / 10</div>
+    </div>
+    <div class="score-pill" id="score-pill">Score: 0</div>
+    <div class="question-text" id="question-text"></div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+  </section>
+
+  <!-- ============ RESULTS SCREEN ============ -->
+  <section id="screen-results" class="screen">
+    <div class="result-emoji" id="result-emoji">🎉</div>
+    <div class="result-score" id="result-score">0 / 0</div>
+    <div class="result-message" id="result-message"></div>
+    <div class="result-bar-wrap"><div class="result-bar-fill" id="result-bar-fill"></div></div>
+    <button class="btn-primary" id="restart-btn">Play Again</button>
+    <button class="btn-secondary" id="share-btn">Copy My Score</button>
+  </section>
+
+</div>
+
+<script>
+/* =========================================================================
+   EDIT ME: couple names + trivia questions.
+   - Replace "Partner One" / "Partner Two" above (in the <h1>) with real names.
+   - Each question needs exactly 4 "options" and a 0-based "answer" index.
+   - Add, remove, or reorder questions freely — the game adapts automatically.
+   ========================================================================= */
+const QUESTIONS = [
+  {
+    question: "Which national park have they been to the most?",
+    options: ["Grand Canyon", "Yosemite", "Pinnacles", "Zion"],
+    answer: 1
+  },
+  {
+    question: "What year did they start dating?",
+    options: ["2018", "2019", "2020", "2021"],
+    answer: 1
+  },
+  {
+    question: "What instruments have they played together?",
+    options: ["Violin and cello", "Piano and guitar", "Piano and violin", "Cello and guitar"],
+    answer: 0
+  },
+  {
+    question: "Where did the proposal happen?",
+    options: ["On a hike", "At the beach", "At a restaurant", "On a bike ride"],
+    answer: 3
+  },
+  {
+    question: "Who makes Eric's favorite sandwich?",
+    options: ["Jersey Mike's", "Jimmy John's", "Ike's", "Diana"],
+    answer: 0
+  },
+  {
+    question: "What did Diana train in grad school?",
+    options: ["Lovebirds", "Parrotlets", "Hummingbirds", "Starlings"],
+    answer: 1
+  },
+  {
+    question: "Where did Eric spend time abroad in college?",
+    options: ["United Kingdom", "Portugal", "Singapore", "France"],
+    answer: 2
+  },
+  {
+    question: "Where did Diana spend time abroad in college?",
+    options: ["United Kingdom", "Portugal", "Singapore", "France"],
+    answer: 3
+  },
+  {
+    question: "Where have they NOT biked?",
+    options: ["France", "Japan", "Spain", "Taiwan"],
+    answer: 0
+  },
+  {
+    question: "How many hours would it take to drive from Eric's hometown to Diana's (without stopping)?",
+    options: ["~30", "~40", "~50", "~60"],
+    answer: 1
+  }
+];
+
+/* =========================================================================
+   Game logic — no need to edit below this line.
+   ========================================================================= */
+let currentIndex = 0;
+let score = 0;
+let locked = false;
+
+const screens = {
+  start: document.getElementById('screen-start'),
+  quiz: document.getElementById('screen-quiz'),
+  results: document.getElementById('screen-results')
+};
+
+function showScreen(name){
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+  screens[name].classList.add('active');
+}
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+let gameQuestions = [];
+
+function startGame(){
+  currentIndex = 0;
+  score = 0;
+  gameQuestions = shuffle(QUESTIONS);
+  showScreen('quiz');
+  renderQuestion();
+}
+
+function renderQuestion(){
+  locked = false;
+  const q = gameQuestions[currentIndex];
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('score-pill').textContent = `Score: ${score}`;
+  document.getElementById('question-text').textContent = q.question;
+
+  const pct = (currentIndex / gameQuestions.length) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `${currentIndex + 1} / ${gameQuestions.length}`;
+
+  const letters = ['A','B','C','D'];
+  const optionsWrap = document.getElementById('options');
+  optionsWrap.innerHTML = '';
+
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.innerHTML = `<span class="letter">${letters[i]}</span><span>${opt}</span>`;
+    btn.addEventListener('click', () => selectAnswer(i, btn));
+    optionsWrap.appendChild(btn);
+  });
+}
+
+function selectAnswer(i, btnEl){
+  if(locked) return;
+  locked = true;
+
+  const q = gameQuestions[currentIndex];
+  const allOptions = document.querySelectorAll('#options .option');
+  const feedback = document.getElementById('feedback');
+
+  allOptions.forEach(o => o.classList.add('disabled'));
+
+  if(i === q.answer){
+    btnEl.classList.add('correct');
+    feedback.textContent = 'Correct! 🎉';
+    feedback.classList.add('good');
+    score++;
+    document.getElementById('score-pill').textContent = `Score: ${score}`;
+  } else {
+    btnEl.classList.add('incorrect');
+    allOptions[q.answer].classList.add('correct');
+    feedback.textContent = 'Not quite!';
+    feedback.classList.add('bad');
+  }
+
+  setTimeout(() => {
+    currentIndex++;
+    if(currentIndex < gameQuestions.length){
+      renderQuestion();
+    } else {
+      showResults();
+    }
+  }, 1100);
+}
+
+function showResults(){
+  document.getElementById('progress-fill').style.width = '100%';
+  showScreen('results');
+
+  const total = gameQuestions.length;
+  const pct = Math.round((score / total) * 100);
+
+  let emoji, message;
+  if(pct === 100){
+    emoji = '🏆';
+    message = "Perfect score! You clearly know this couple inside and out.";
+  } else if(pct >= 70){
+    emoji = '💖';
+    message = "Great job! You really know the happy couple.";
+  } else if(pct >= 40){
+    emoji = '🎊';
+    message = "Not bad! You know a fair bit about the couple.";
+  } else {
+    emoji = '😄';
+    message = "Time to catch up over cake — thanks for playing!";
+  }
+
+  document.getElementById('result-emoji').textContent = emoji;
+  document.getElementById('result-score').textContent = `${score} / ${total}`;
+  document.getElementById('result-message').textContent = message;
+
+  requestAnimationFrame(() => {
+    document.getElementById('result-bar-fill').style.width = pct + '%';
+  });
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+document.getElementById('share-btn').addEventListener('click', () => {
+  const total = gameQuestions.length;
+  const text = `I scored ${score}/${total} on the Wedding Trivia game! 💍`;
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('share-btn');
+      const original = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = original, 1500);
+    });
+  }
+});
+</script>
+</body>
+</html>
