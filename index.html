@@ -16,6 +16,7 @@
     --radius:18px;
   }
   *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
   html,body{
     margin:0;
     padding:0;
@@ -245,6 +246,81 @@
     color:#b0bdb8;
     margin-top:18px;
   }
+
+  /* ---------- Name input ---------- */
+  .name-input{
+    display:block;
+    width:100%;
+    padding:14px 16px;
+    margin:0 0 14px;
+    font-family:inherit;
+    font-size:1rem;
+    color:var(--ink);
+    background:#f5f6f2;
+    border:2px solid transparent;
+    border-radius:14px;
+    outline:none;
+    transition:border-color .15s ease;
+  }
+  .name-input:focus{border-color:var(--blue);}
+  .name-input.error{border-color:var(--red); animation:shake .3s ease;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-6px);}
+    75%{transform:translateX(6px);}
+  }
+  .name-hint{
+    text-align:center;
+    font-size:0.8rem;
+    color:var(--red);
+    min-height:18px;
+    margin:0 0 8px;
+  }
+
+  /* ---------- Leaderboard ---------- */
+  .lb-list{
+    list-style:none;
+    margin:0 0 18px;
+    padding:0;
+    max-height:340px;
+    overflow-y:auto;
+  }
+  .lb-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:11px 14px;
+    border-radius:12px;
+    margin-bottom:8px;
+    background:#f5f6f2;
+    font-size:0.95rem;
+  }
+  .lb-row.top1{background:#fdf6e3;}
+  .lb-row.me{border:2px solid var(--blue);}
+  .lb-rank{
+    flex:0 0 30px;
+    font-weight:bold;
+    color:var(--blue-deep);
+    text-align:center;
+  }
+  .lb-name{
+    flex:1;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .lb-score{
+    flex:0 0 auto;
+    font-weight:bold;
+    color:var(--blue-deep);
+  }
+  .lb-status{
+    text-align:center;
+    font-size:0.85rem;
+    color:#8a9a92;
+    margin:10px 0 18px;
+    min-height:20px;
+  }
 </style>
 </head>
 <body>
@@ -257,7 +333,11 @@
     <h1>Diana &amp; Eric</h1>
     <p class="subtitle">How well do you know the happy couple?<br>Test your knowledge with our wedding trivia!</p>
 
+    <input type="text" class="name-input" id="name-input" placeholder="Your name" maxlength="30" autocomplete="off">
+    <p class="name-hint" id="name-hint"></p>
+
     <button class="btn-primary" id="start-btn">Start the Game</button>
+    <button class="btn-secondary" id="view-lb-btn" hidden>View Leaderboard</button>
   </section>
 
   <!-- ============ QUIZ SCREEN ============ -->
@@ -278,8 +358,20 @@
     <div class="result-score" id="result-score">0 / 0</div>
     <div class="result-message" id="result-message"></div>
     <div class="result-bar-wrap"><div class="result-bar-fill" id="result-bar-fill"></div></div>
+    <p class="lb-status" id="submit-status"></p>
     <button class="btn-primary" id="restart-btn">Play Again</button>
+    <button class="btn-secondary" id="results-lb-btn" hidden>See Leaderboard</button>
     <button class="btn-secondary" id="share-btn">Copy My Score</button>
+  </section>
+
+  <!-- ============ LEADERBOARD SCREEN ============ -->
+  <section id="screen-leaderboard" class="screen">
+    <div class="hearts">🏆</div>
+    <h1>Leaderboard</h1>
+    <p class="subtitle">Top scores from our guests</p>
+    <ol class="lb-list" id="lb-list"></ol>
+    <p class="lb-status" id="lb-status"></p>
+    <button class="btn-secondary" id="lb-back-btn">Back</button>
   </section>
 
 </div>
@@ -345,16 +437,34 @@ const QUESTIONS = [
 ];
 
 /* =========================================================================
+   EDIT ME: Firebase config for the shared leaderboard.
+   - Create a free project at https://console.firebase.google.com
+   - Add a Web App, then paste its config object here.
+   - Until you do, the game works normally with the leaderboard hidden.
+   ========================================================================= */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyArgzwQfp23W8yHCJ7EnY6gzCQoSwcF0Pc",
+  authDomain: "wedding-trivia-41103.firebaseapp.com",
+  databaseURL: "https://wedding-trivia-41103-default-rtdb.firebaseio.com",
+  projectId: "wedding-trivia-41103",
+  storageBucket: "wedding-trivia-41103.firebasestorage.app",
+  messagingSenderId: "556729295978",
+  appId: "1:556729295978:web:3465c126213a3566d69613"
+};
+
+/* =========================================================================
    Game logic — no need to edit below this line.
    ========================================================================= */
 let currentIndex = 0;
 let score = 0;
 let locked = false;
+let playerName = '';
 
 const screens = {
   start: document.getElementById('screen-start'),
   quiz: document.getElementById('screen-quiz'),
-  results: document.getElementById('screen-results')
+  results: document.getElementById('screen-results'),
+  leaderboard: document.getElementById('screen-leaderboard')
 };
 
 function showScreen(name){
@@ -374,8 +484,25 @@ function shuffle(arr){
 let gameQuestions = [];
 
 function startGame(){
+  const input = document.getElementById('name-input');
+  const hint = document.getElementById('name-hint');
+  const name = input.value.trim();
+  if(!name){
+    input.classList.remove('error');
+    void input.offsetWidth; /* restart the shake animation */
+    input.classList.add('error');
+    hint.textContent = 'Enter your name so we know who to cheer for!';
+    input.focus();
+    return;
+  }
+  playerName = name;
+  try{ localStorage.setItem('triviaPlayerName', name); }catch(e){}
+  input.classList.remove('error');
+  hint.textContent = '';
+
   currentIndex = 0;
   score = 0;
+  scoreSubmitted = false;
   gameQuestions = shuffle(QUESTIONS);
   showScreen('quiz');
   renderQuestion();
@@ -468,7 +595,132 @@ function showResults(){
   requestAnimationFrame(() => {
     document.getElementById('result-bar-fill').style.width = pct + '%';
   });
+
+  submitScore(score, total);
 }
+
+/* =========================================================================
+   Shared leaderboard (Firebase Realtime Database).
+   Loads only if FIREBASE_CONFIG has been filled in; otherwise the game
+   runs exactly as before and all leaderboard UI stays hidden.
+   ========================================================================= */
+let fb = null;            // { db, api } once Firebase loads
+let scoreSubmitted = false;
+let lbUnsubscribe = null;
+
+function leaderboardConfigured(){
+  return !Object.values(FIREBASE_CONFIG).some(v => String(v).startsWith('PASTE_'));
+}
+
+async function initLeaderboard(){
+  if(!leaderboardConfigured()) return;
+  try{
+    const [appMod, dbMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js')
+    ]);
+    const app = appMod.initializeApp(FIREBASE_CONFIG);
+    fb = { db: dbMod.getDatabase(app), api: dbMod };
+    document.getElementById('view-lb-btn').hidden = false;
+    document.getElementById('results-lb-btn').hidden = false;
+  }catch(err){
+    console.warn('Leaderboard unavailable:', err);
+  }
+}
+
+function submitScore(finalScore, total){
+  const status = document.getElementById('submit-status');
+  if(!fb || scoreSubmitted || !playerName){ status.textContent = ''; return; }
+  scoreSubmitted = true;
+  status.textContent = 'Saving your score…';
+  const { api, db } = fb;
+  api.push(api.ref(db, 'scores'), {
+    name: playerName,
+    score: finalScore,
+    total: total,
+    ts: Date.now()
+  }).then(() => {
+    status.textContent = 'Score saved to the leaderboard! 🏆';
+  }).catch(() => {
+    status.textContent = "Couldn't reach the leaderboard — but your score still counts in our hearts.";
+  });
+}
+
+function openLeaderboard(){
+  if(!fb) return;
+  showScreen('leaderboard');
+  const listEl = document.getElementById('lb-list');
+  const statusEl = document.getElementById('lb-status');
+  statusEl.textContent = 'Loading scores…';
+
+  const { api, db } = fb;
+  const q = api.query(api.ref(db, 'scores'), api.orderByChild('score'), api.limitToLast(200));
+  lbUnsubscribe = api.onValue(q, snap => {
+    const entries = [];
+    snap.forEach(child => { entries.push(child.val()); });
+
+    // Keep each player's best run (highest %, earliest achieved wins ties)
+    const best = new Map();
+    entries.forEach(e => {
+      if(!e || typeof e.score !== 'number' || typeof e.total !== 'number' || !e.total) return;
+      const key = String(e.name || 'Guest').trim().toLowerCase();
+      const prev = best.get(key);
+      const pct = e.score / e.total;
+      if(!prev || pct > prev.pct || (pct === prev.pct && e.ts < prev.ts)){
+        best.set(key, { name: String(e.name || 'Guest').slice(0, 30), pct, score: e.score, total: e.total, ts: e.ts || 0 });
+      }
+    });
+
+    const ranked = [...best.values()]
+      .sort((a, b) => b.pct - a.pct || a.ts - b.ts)
+      .slice(0, 20);
+
+    listEl.innerHTML = '';
+    if(ranked.length === 0){
+      statusEl.textContent = 'No scores yet — be the first!';
+      return;
+    }
+    statusEl.textContent = '';
+    const medals = ['🥇','🥈','🥉'];
+    ranked.forEach((e, i) => {
+      const li = document.createElement('li');
+      li.className = 'lb-row' + (i === 0 ? ' top1' : '') +
+        (playerName && e.name.toLowerCase() === playerName.trim().toLowerCase() ? ' me' : '');
+      const rank = document.createElement('span');
+      rank.className = 'lb-rank';
+      rank.textContent = medals[i] || (i + 1);
+      const name = document.createElement('span');
+      name.className = 'lb-name';
+      name.textContent = e.name;
+      const scoreSpan = document.createElement('span');
+      scoreSpan.className = 'lb-score';
+      scoreSpan.textContent = `${e.score} / ${e.total}`;
+      li.append(rank, name, scoreSpan);
+      listEl.appendChild(li);
+    });
+  }, () => {
+    statusEl.textContent = "Couldn't load the leaderboard. Try again in a moment.";
+  });
+}
+
+function closeLeaderboard(){
+  if(lbUnsubscribe){ lbUnsubscribe(); lbUnsubscribe = null; }
+  showScreen('start');
+}
+
+document.getElementById('view-lb-btn').addEventListener('click', openLeaderboard);
+document.getElementById('results-lb-btn').addEventListener('click', () => {
+  if(lbUnsubscribe){ lbUnsubscribe(); lbUnsubscribe = null; }
+  openLeaderboard();
+});
+document.getElementById('lb-back-btn').addEventListener('click', closeLeaderboard);
+
+try{
+  const savedName = localStorage.getItem('triviaPlayerName');
+  if(savedName) document.getElementById('name-input').value = savedName;
+}catch(e){}
+
+initLeaderboard();
 
 document.getElementById('start-btn').addEventListener('click', startGame);
 document.getElementById('restart-btn').addEventListener('click', startGame);
